@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Plus, Search, Edit2, Trash2, AlertTriangle } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, AlertTriangle, X } from 'lucide-react';
 import { useItemsStore } from '../store';
 import { Item } from '../types';
+import { ConfirmationModal } from '../components/ConfirmationModal';
 
 export const ItemsPage = () => {
     const { items, deleteItem, addItem, updateItem } = useItemsStore();
@@ -9,14 +10,22 @@ export const ItemsPage = () => {
     const [editingItem, setEditingItem] = useState<Item | null>(null);
     const [search, setSearch] = useState('');
 
+    // Delete Confirmation State
+    const [deleteId, setDeleteId] = useState<string | null>(null);
+
     const filteredItems = items.filter(item =>
         item.name.toLowerCase().includes(search.toLowerCase()) ||
         item.sku.toLowerCase().includes(search.toLowerCase())
     );
 
-    const handleDelete = (id: string) => {
-        if (confirm('Are you sure you want to delete this item?')) {
-            deleteItem(id);
+    const handleDeleteClick = (id: string) => {
+        setDeleteId(id);
+    };
+
+    const confirmDelete = () => {
+        if (deleteId) {
+            deleteItem(deleteId);
+            setDeleteId(null);
         }
     };
 
@@ -102,7 +111,7 @@ export const ItemsPage = () => {
                                                     <Edit2 size={18} />
                                                 </button>
                                                 <button
-                                                    onClick={() => handleDelete(item.id)}
+                                                    onClick={() => handleDeleteClick(item.id)}
                                                     className="p-1 text-gray-400 hover:text-red-600 transition-colors"
                                                 >
                                                     <Trash2 size={18} />
@@ -132,6 +141,15 @@ export const ItemsPage = () => {
                     }}
                 />
             )}
+
+            <ConfirmationModal
+                isOpen={!!deleteId}
+                onClose={() => setDeleteId(null)}
+                onConfirm={confirmDelete}
+                title="Delete Item"
+                message="Are you sure you want to delete this item? This action cannot be undone."
+                confirmText="Delete Item"
+            />
         </div>
     );
 };
@@ -270,5 +288,3 @@ const ItemModal = ({ isOpen, onClose, item, onSave }: any) => {
         </div>
     );
 };
-
-import { X } from 'lucide-react';

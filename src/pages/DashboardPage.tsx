@@ -1,42 +1,60 @@
-import React from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useInvoicesStore, useItemsStore, useCustomersStore, useExpensesStore } from '../store';
-import { useAuth } from '../context/AuthContext';
-import { TrendingUp, AlertTriangle, Users, Wallet } from 'lucide-react';
+import { useInvoicesStore, useItemsStore, useExpensesStore } from '../store';
+import { TrendingUp, AlertTriangle, Users, Wallet, Filter } from 'lucide-react';
+
+type DateFilter = 'today' | 'week' | 'month' | 'custom';
 
 export const DashboardPage = () => {
     const navigate = useNavigate();
     const { invoices } = useInvoicesStore();
     const { items } = useItemsStore();
-    const { customers } = useCustomersStore();
     const { expenses } = useExpensesStore();
-    const { user } = useAuth();
-    const [liveSales, setLiveSales] = React.useState(0);
 
-    // 1. Calculate Totals
-    const today = new Date().toISOString().split('T')[0];
+    const [filter, setFilter] = useState<DateFilter>('today');
+    const [customStart, setCustomStart] = useState('');
+    const [customEnd, setCustomEnd] = useState('');
 
-    const todaySales = invoices
-        .filter(inv => inv.date === today)
-        .reduce((sum, inv) => sum + inv.total, 0);
+    // Filter Logic
+    const isDateInRange = (dateStr: string) => {
+        const today = new Date();
+        today.setHours(23, 59, 59, 999); // End of today
 
-    // Initialize live sales with actual sales
-    React.useEffect(() => {
-        setLiveSales(todaySales);
-    }, [todaySales]);
+        const checkDate = new Date(dateStr); // Normalize to comparable format
 
-    // Simulate realtime updates (random small increments)
-    React.useEffect(() => {
-        const interval = setInterval(() => {
-            if (Math.random() > 0.7) {
-                setLiveSales(prev => prev + Math.floor(Math.random() * 50));
+        switch (filter) {
+            case 'today':
+                return dateStr === new Date().toISOString().split('T')[0];
+            case 'week': {
+                const weekAgo = new Date();
+                weekAgo.setDate(today.getDate() - 7);
+                return checkDate >= weekAgo && checkDate <= today;
             }
-        }, 2000);
-        return () => clearInterval(interval);
-    }, []);
+            case 'month': {
+                const monthAgo = new Date();
+                monthAgo.setMonth(today.getMonth() - 1);
+                return checkDate >= monthAgo && checkDate <= today;
+            }
+            case 'custom': {
+                if (!customStart || !customEnd) return true;
+                const start = new Date(customStart);
+                const end = new Date(customEnd);
+                end.setHours(23, 59, 59, 999);
+                return checkDate >= start && checkDate <= end;
+            }
+            default:
+                return true;
+        }
+    };
 
-    // Calculate receivables from PENDING invoices
-    const pendingInvoicesAmount = invoices
+    const filteredInvoices = invoices.filter(inv => isDateInRange(inv.date));
+    const filteredExpenses = expenses.filter(exp => isDateInRange(exp.date));
+
+    // 1. Calculate Totals based on Filter
+    const totalSales = filteredInvoices.reduce((sum, inv) => sum + inv.total, 0);
+
+    // Pending Receivables (from filtered invoices)
+    const pendingInvoicesAmount = filteredInvoices
         .filter(inv => inv.status === 'pending' || inv.status === 'overdue')
         .reduce((sum, inv) => sum + inv.total, 0);
 
@@ -44,10 +62,9 @@ export const DashboardPage = () => {
 
     // Calculate Profit
     // Profit = (Sales - Tax) - COGS - Expenses
-    // Note: This is an estimation based on current purchase price of items
-    const totalSales = invoices.reduce((sum, inv) => sum + inv.subtotal - inv.discountTotal, 0);
+    const totalRevenueNoTax = filteredInvoices.reduce((sum, inv) => sum + inv.subtotal - inv.discountTotal, 0);
 
-    const totalCOGS = invoices.reduce((sum, inv) => {
+    const totalCOGS = filteredInvoices.reduce((sum, inv) => {
         const invoiceCost = inv.items.reduce((isum, iItem) => {
             const product = items.find(p => p.id === iItem.itemId);
             const cost = product ? product.purchasePrice : 0;
@@ -56,40 +73,114 @@ export const DashboardPage = () => {
         return sum + invoiceCost;
     }, 0);
 
-    const totalExpenses = expenses.reduce((sum, exp) => sum + exp.amount, 0);
-    const totalProfit = totalSales - totalCOGS - totalExpenses;
+    const totalExpensesAmount = filteredExpenses.reduce((sum, exp) => sum + exp.amount, 0);
+    const totalProfit = totalRevenueNoTax - totalCOGS - totalExpensesAmount;
 
-    // 2. Prepare Chart Data (Last 7 Days)
-    const last7Days = Array.from({ length: 7 }, (_, i) => {
+    // 2. Prepare Chart Data
+    const getChartDays = () => {
+        if (filter === 'today') return 1;
+        if (filter === 'week') return 7;
+        if (filter === 'month') return 30;
+        if (filter === 'custom' && customStart && customEnd) {
+            const diffTime = Math.abs(new Date(customEnd).getTime() - new Date(customStart).getTime());
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            return diffDays + 1;
+        }
+        return 7;
+    };
+
+    const chartDays = getChartDays();
+    const chartData = Array.from({ length: chartDays }, (_, i) => {
         const d = new Date();
+        if (filter === 'custom' && customEnd) {
+            d.setTime(new Date(customEnd).getTime());
+        }
         d.setDate(d.getDate() - i);
-        return d.toISOString().split('T')[0];
-    }).reverse();
+        const dateStr = d.toISOString().split('T')[0];
 
-    const chartData = last7Days.map((date, index) => {
-        // Use liveSales for the last day (today), otherwise use actual invoice data
-        const isToday = index === 6;
-
-        const sales = isToday ? liveSales : invoices
-            .filter(inv => inv.date === date)
+        const sales = invoices
+            .filter(inv => inv.date === dateStr)
             .reduce((sum, inv) => sum + inv.total, 0);
 
         const expense = expenses
-            .filter(exp => exp.date === date)
+            .filter(exp => exp.date === dateStr)
             .reduce((sum, exp) => sum + exp.amount, 0);
 
-        return { date, sales, expense };
-    });
+        return { date: dateStr, sales, expense };
+    }).reverse();
+
+    const getFilterLabel = () => {
+        switch (filter) {
+            case 'today': return '(Today)';
+            case 'week': return '(Last 7 Days)';
+            case 'month': return '(Last 30 Days)';
+            case 'custom': return '(Custom Range)';
+            default: return '';
+        }
+    };
 
     return (
         <div className="space-y-6">
+            {/* Filter Bar */}
+            <div className="flex flex-col sm:flex-row justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-gray-200 gap-4">
+                <div className="flex items-center gap-2">
+                    <Filter className="text-gray-500" size={20} />
+                    <span className="font-medium text-gray-700">Filter Dashboard:</span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        onClick={() => setFilter('today')}
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${filter === 'today' ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'}`}
+                    >
+                        Today
+                    </button>
+                    <button
+                        onClick={() => setFilter('week')}
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${filter === 'week' ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'}`}
+                    >
+                        Last 7 Days
+                    </button>
+                    <button
+                        onClick={() => setFilter('month')}
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${filter === 'month' ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'}`}
+                    >
+                        Last 30 Days
+                    </button>
+                    <button
+                        onClick={() => setFilter('custom')}
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${filter === 'custom' ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'}`}
+                    >
+                        Custom
+                    </button>
+                </div>
+
+                {filter === 'custom' && (
+                    <div className="flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+                        <input
+                            type="date"
+                            value={customStart}
+                            onChange={(e) => setCustomStart(e.target.value)}
+                            className="px-2 py-1 border border-gray-300 rounded-md text-sm"
+                        />
+                        <span className="text-gray-400">-</span>
+                        <input
+                            type="date"
+                            value={customEnd}
+                            onChange={(e) => setCustomEnd(e.target.value)}
+                            className="px-2 py-1 border border-gray-300 rounded-md text-sm"
+                        />
+                    </div>
+                )}
+            </div>
+
             {/* Stats Grid */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
                     <div className="flex justify-between items-start">
                         <div>
-                            <h3 className="text-gray-500 text-sm font-medium">Total Sales (Today)</h3>
-                            <p className="text-3xl font-bold text-gray-900 mt-2">₹{todaySales.toFixed(2)}</p>
+                            <h3 className="text-gray-500 text-sm font-medium">Total Sales {getFilterLabel()}</h3>
+                            <p className="text-3xl font-bold text-gray-900 mt-2">₹{totalSales.toFixed(2)}</p>
                         </div>
                         <div className="p-2 bg-blue-50 rounded-lg">
                             <TrendingUp className="text-blue-600" size={24} />
@@ -100,7 +191,7 @@ export const DashboardPage = () => {
                 <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
                     <div className="flex justify-between items-start">
                         <div>
-                            <h3 className="text-gray-500 text-sm font-medium">Total Profit</h3>
+                            <h3 className="text-gray-500 text-sm font-medium">Total Profit {getFilterLabel()}</h3>
                             <p className={`text-3xl font-bold mt-2 ${totalProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                 ₹{totalProfit.toFixed(2)}
                             </p>
@@ -135,6 +226,7 @@ export const DashboardPage = () => {
                         <div>
                             <h3 className="text-gray-500 text-sm font-medium">Pending Receivables</h3>
                             <p className="text-3xl font-bold text-orange-600 mt-2">₹{pendingInvoicesAmount.toFixed(2)}</p>
+                            <p className="text-xs text-gray-500 mt-1">From selected period</p>
                         </div>
                         <div className="p-2 bg-orange-50 rounded-lg">
                             <Users className="text-orange-600" size={24} />
@@ -148,7 +240,7 @@ export const DashboardPage = () => {
                 <div className="flex justify-between items-center mb-6">
                     <div>
                         <h3 className="text-lg font-bold text-gray-900">Financial Overview</h3>
-                        <p className="text-sm text-gray-500">Sales vs Expenses (Last 7 Days)</p>
+                        <p className="text-sm text-gray-500">Sales vs Expenses {getFilterLabel()}</p>
                     </div>
                     <div className="flex items-center gap-2">
                         <span className="relative flex h-3 w-3">
@@ -169,7 +261,7 @@ export const DashboardPage = () => {
 
 // Custom SVG Stock Chart Component
 function StockChart({ data }: { data: { date: string; sales: number; expense: number }[] }) {
-    if (data.length === 0) return null;
+    if (data.length === 0) return <div className="flex items-center justify-center h-full text-gray-400">No data available for this period</div>;
 
     const height = 300;
     const width = 800; // Viewport width
@@ -178,7 +270,7 @@ function StockChart({ data }: { data: { date: string; sales: number; expense: nu
     const maxVal = Math.max(...data.map(d => Math.max(d.sales, d.expense)), 100) * 1.2; // Add 20% headroom
 
     // Helper to map values to coordinates
-    const getX = (index: number) => padding + (index * (width - 2 * padding)) / (data.length - 1);
+    const getX = (index: number) => padding + (index * (width - 2 * padding)) / (data.length > 1 ? data.length - 1 : 1);
     const getY = (val: number) => height - padding - (val / maxVal) * (height - 2 * padding);
 
     // Generate path commands
@@ -216,39 +308,24 @@ function StockChart({ data }: { data: { date: string; sales: number; expense: nu
                     );
                 })}
 
-                {/* Sales Area & Line */}
-                <polygon points={salesArea} fill="url(#salesGradient)" />
-                <polyline points={salesPoints} fill="none" stroke="#10B981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                {/* Sales Area */}
+                <path d={salesArea} fill="url(#salesGradient)" />
+                {/* Expense Area */}
+                <path d={expenseArea} fill="url(#expenseGradient)" />
 
-                {/* Expense Area & Line */}
-                <polygon points={expenseArea} fill="url(#expenseGradient)" />
-                <polyline points={expensePoints} fill="none" stroke="#EF4444" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                {/* Sales Line */}
+                <path d={`M ${salesPoints}`} fill="none" stroke="#10B981" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                {/* Expense Line */}
+                <path d={`M ${expensePoints}`} fill="none" stroke="#EF4444" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
 
                 {/* Data Points */}
                 {data.map((d, i) => (
                     <g key={i}>
                         <circle cx={getX(i)} cy={getY(d.sales)} r="4" fill="#10B981" stroke="white" strokeWidth="2" />
                         <circle cx={getX(i)} cy={getY(d.expense)} r="4" fill="#EF4444" stroke="white" strokeWidth="2" />
-
-                        {/* X-Axis Labels */}
-                        <text x={getX(i)} y={height - 10} textAnchor="middle" fontSize="10" fill="#6B7280">
-                            {new Date(d.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}
-                        </text>
                     </g>
                 ))}
             </svg>
-
-            {/* Legend */}
-            <div className="absolute top-4 right-4 flex gap-4">
-                <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
-                    <span className="text-sm text-gray-600">Sales</span>
-                </div>
-                <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-full bg-red-500"></div>
-                    <span className="text-sm text-gray-600">Expenses</span>
-                </div>
-            </div>
         </div>
     );
-};
+}

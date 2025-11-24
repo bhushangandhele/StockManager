@@ -32,9 +32,9 @@ export const generateInvoicePDF = async (invoice: Invoice, sellerInfo: SellerInf
 
     // Professional color scheme
     const primaryColor: [number, number, number] = [0, 51, 102]; // Dark blue
-    const accentColor: [number, number, number] = [0, 102, 204]; // Medium blue
     const borderColor: [number, number, number] = [100, 100, 100]; // Gray
-    const lightBg: [number, number, number] = [245, 245, 245]; // Light gray
+    // const accentColor: [number, number, number] = [0, 102, 204]; // Medium blue (Unused)
+    // const lightBg: [number, number, number] = [245, 245, 245]; // Light gray (Unused)
 
     let yPos = margin;
 
@@ -227,7 +227,7 @@ export const generateInvoicePDF = async (invoice: Invoice, sellerInfo: SellerInf
             total: { cellWidth: 22, halign: 'right', fontStyle: 'bold' }
         },
         margin: { left: margin, right: margin },
-        didDrawPage: (data) => {
+        didDrawPage: () => {
             // Add border around table
             doc.setDrawColor(...borderColor);
             doc.setLineWidth(0.3);

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit, CheckCircle, XCircle, Shield, RefreshCw } from 'lucide-react';
+import { Edit, CheckCircle, XCircle, Shield, RefreshCw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 
@@ -8,7 +8,9 @@ interface AdminUser {
     id: number;
     username: string;
     storeName: string;
+    email?: string;
     role: string;
+    status?: string;
     subscriptionStatus: string;
     subscriptionExpiry?: string;
     createdAt: string;
@@ -27,6 +29,7 @@ export const AdminPage = () => {
         username: '',
         storeName: '',
         password: '',
+        status: 'active',
         subscriptionStatus: 'active',
         subscriptionExpiry: ''
     });
@@ -42,7 +45,7 @@ export const AdminPage = () => {
 
     const fetchUsers = async () => {
         try {
-            const response = await fetch('http://localhost:5000/api/admin/users');
+            const response = await fetch('http://localhost:5000/api/admin/users/all');
             if (response.ok) {
                 const data = await response.json();
                 setUsers(data);
@@ -62,10 +65,49 @@ export const AdminPage = () => {
             username: u.username,
             storeName: u.storeName,
             password: '', // Don't show existing password
+            status: u.status || 'active',
             subscriptionStatus: u.subscriptionStatus || 'active',
             subscriptionExpiry: u.subscriptionExpiry ? u.subscriptionExpiry.split('T')[0] : ''
         });
         setShowEditModal(true);
+    };
+
+    const handleStatusChange = async (userId: number, newStatus: string) => {
+        try {
+            const response = await fetch(`http://localhost:5000/api/admin/users/${userId}/status`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: newStatus })
+            });
+
+            if (response.ok) {
+                toast.success(`User status updated to ${newStatus}`);
+                fetchUsers();
+            } else {
+                toast.error('Failed to update status');
+            }
+        } catch (error) {
+            toast.error('Error updating status');
+        }
+    };
+
+    const handleDeleteUser = async (userId: number, username: string) => {
+        if (window.confirm(`Are you sure you want to delete user "${username}"? This will prevent them from logging in.`)) {
+            try {
+                const response = await fetch(`http://localhost:5000/api/admin/users/${userId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    toast.success('User deleted successfully');
+                    fetchUsers();
+                } else {
+                    toast.error('Failed to delete user');
+                }
+            } catch (error) {
+                toast.error('Error deleting user');
+            }
+        }
     };
 
     const handleUpdateUser = async () => {
@@ -135,6 +177,7 @@ export const AdminPage = () => {
                             <tr>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Store</th>
+                                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Subscription</th>
                                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -148,6 +191,22 @@ export const AdminPage = () => {
                                         <div className="text-xs text-gray-500">ID: {u.id}</div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-gray-600">{u.storeName}</td>
+                                    <td className="px-6 py-4 whitespace-nowrap">
+                                        <select
+                                            className={`px-2 py-1 text-xs rounded-full border-0 cursor-pointer ${u.status === 'active' ? 'bg-green-100 text-green-800' :
+                                                u.status === 'suspended' ? 'bg-orange-100 text-orange-800' :
+                                                    u.status === 'inactive' ? 'bg-gray-100 text-gray-800' :
+                                                        'bg-red-100 text-red-800'
+                                                }`}
+                                            value={u.status || 'active'}
+                                            onChange={(e) => handleStatusChange(u.id, e.target.value)}
+                                        >
+                                            <option value="active">Active</option>
+                                            <option value="inactive">Inactive</option>
+                                            <option value="suspended">Suspended</option>
+                                            <option value="deleted">Deleted</option>
+                                        </select>
+                                    </td>
                                     <td className="px-6 py-4 whitespace-nowrap">
                                         <span className={`px-2 py-1 text-xs rounded-full ${u.role === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-gray-100 text-gray-800'
                                             }`}>
@@ -173,12 +232,22 @@ export const AdminPage = () => {
                                         )}
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                        <button
-                                            onClick={() => handleEditClick(u)}
-                                            className="text-blue-600 hover:text-blue-900"
-                                        >
-                                            <Edit size={18} />
-                                        </button>
+                                        <div className="flex justify-end gap-2">
+                                            <button
+                                                onClick={() => handleEditClick(u)}
+                                                className="text-blue-600 hover:text-blue-900"
+                                                title="Edit User"
+                                            >
+                                                <Edit size={18} />
+                                            </button>
+                                            <button
+                                                onClick={() => handleDeleteUser(u.id, u.username)}
+                                                className="text-red-600 hover:text-red-900"
+                                                title="Delete User"
+                                            >
+                                                <Trash2 size={18} />
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))}

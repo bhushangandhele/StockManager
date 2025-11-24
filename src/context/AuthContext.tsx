@@ -46,6 +46,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             console.log('✅ All user data loaded from database');
         } catch (error) {
             console.error('Failed to fetch user data:', error);
+            // toast.error('Failed to load some user data. Please refresh.'); 
+            // Commented out to avoid spamming on load if backend is down, but good for debugging
         }
     };
 

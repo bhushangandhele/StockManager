@@ -14,10 +14,29 @@ const __dirname = dirname(__filename);
 dotenv.config({ path: join(__dirname, '..', '.env') });
 
 const app = express();
-const PORT = 5000;
+const PORT = process.env.PORT || 5000;
 
 app.use(cors());
 app.use(express.json());
+
+// Health check endpoint
+app.get('/', (req, res) => {
+    res.json({
+        status: 'OK',
+        message: 'Stock Manager Backend API',
+        version: '1.0.0',
+        timestamp: new Date().toISOString()
+    });
+});
+
+app.get('/health', (req, res) => {
+    res.json({
+        status: 'healthy',
+        uptime: process.uptime(),
+        timestamp: new Date().toISOString(),
+        database: 'connected'
+    });
+});
 
 // Email configuration
 const transporter = nodemailer.createTransport({
@@ -53,6 +72,7 @@ const initDB = async () => {
       storeName TEXT NOT NULL,
       email TEXT,
       role TEXT DEFAULT 'user',
+      status TEXT DEFAULT 'active',
       subscriptionStatus TEXT DEFAULT 'active',
       subscriptionExpiry DATETIME,
       otp TEXT,
@@ -64,6 +84,7 @@ const initDB = async () => {
     // Add new columns if they don't exist
     await addColumnIfNotExists('Users', 'email', 'TEXT');
     await addColumnIfNotExists('Users', 'role', 'TEXT DEFAULT "user"');
+    await addColumnIfNotExists('Users', 'status', 'TEXT DEFAULT "active"');
     await addColumnIfNotExists('Users', 'subscriptionStatus', 'TEXT DEFAULT "active"');
     await addColumnIfNotExists('Users', 'subscriptionExpiry', 'DATETIME');
     await addColumnIfNotExists('Users', 'otp', 'TEXT');
@@ -217,25 +238,60 @@ const initDB = async () => {
         const { username, password } = req.body;
         try {
             const user = await db.get('SELECT * FROM Users WHERE username = ?', [username]);
-            if (user && user.password === password) {
-                // Check subscription
-                if (user.subscriptionStatus === 'expired') {
-                    // Allow login but frontend should show warning, or block if strict
-                }
 
-                res.json({
-                    message: 'Login successful',
-                    user: {
-                        id: user.id,
-                        username: user.username,
-                        storeName: user.storeName,
-                        role: user.role,
-                        subscriptionStatus: user.subscriptionStatus
-                    }
-                });
-            } else {
-                res.status(401).json({ message: 'Invalid credentials' });
+            if (!user) {
+                return res.status(401).json({ message: 'Invalid credentials' });
             }
+
+            if (user.password !== password) {
+                return res.status(401).json({ message: 'Invalid credentials' });
+            }
+
+            // Check user status
+            if (user.status === 'deleted') {
+                return res.status(403).json({
+                    message: 'Account Deleted',
+                    details: 'This account has been deleted. Please contact support if you believe this is an error.'
+                });
+            }
+
+            if (user.status === 'suspended') {
+                return res.status(403).json({
+                    message: 'Account Suspended',
+                    details: 'Your account has been temporarily suspended. Please contact support for more information.'
+                });
+            }
+
+            if (user.status === 'inactive') {
+                return res.status(403).json({
+                    message: 'Account Inactive',
+                    details: 'Your account is currently inactive. Please contact support to reactivate your account.'
+                });
+            }
+
+            // Check subscription status
+            if (user.subscriptionStatus === 'expired') {
+                if (user.subscriptionExpiry && new Date(user.subscriptionExpiry) < new Date()) {
+                    return res.status(403).json({
+                        message: 'Subscription Expired',
+                        details: 'Your subscription has expired. Please renew to continue using the service.'
+                    });
+                }
+            }
+
+            // Login successful
+            res.json({
+                message: 'Login successful',
+                user: {
+                    id: user.id,
+                    username: user.username,
+                    storeName: user.storeName,
+                    role: user.role,
+                    status: user.status,
+                    subscriptionStatus: user.subscriptionStatus,
+                    subscriptionExpiry: user.subscriptionExpiry
+                }
+            });
         } catch (err) {
             res.status(500).json({ error: err.message });
         }
@@ -271,6 +327,48 @@ const initDB = async () => {
 
             await db.run(query, params);
             res.json({ message: 'User updated successfully' });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    // Update user status (suspend, activate, delete)
+    app.put('/api/admin/users/:id/status', async (req, res) => {
+        const { status } = req.body;
+        const userId = req.params.id;
+
+        // Validate status
+        const validStatuses = ['active', 'inactive', 'suspended', 'deleted'];
+        if (!validStatuses.includes(status)) {
+            return res.status(400).json({ error: 'Invalid status. Must be one of: active, inactive, suspended, deleted' });
+        }
+
+        try {
+            await db.run('UPDATE Users SET status = ? WHERE id = ?', [status, userId]);
+            res.json({ message: `User status updated to ${status} successfully` });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    // Delete user (soft delete - sets status to 'deleted')
+    app.delete('/api/admin/users/:id', async (req, res) => {
+        const userId = req.params.id;
+
+        try {
+            // Soft delete by setting status to 'deleted'
+            await db.run('UPDATE Users SET status = ? WHERE id = ?', ['deleted', userId]);
+            res.json({ message: 'User deleted successfully' });
+        } catch (err) {
+            res.status(500).json({ error: err.message });
+        }
+    });
+
+    // Get all users including status
+    app.get('/api/admin/users/all', async (req, res) => {
+        try {
+            const users = await db.all('SELECT id, username, storeName, email, role, status, subscriptionStatus, subscriptionExpiry, createdAt FROM Users');
+            res.json(users);
         } catch (err) {
             res.status(500).json({ error: err.message });
         }

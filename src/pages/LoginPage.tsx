@@ -126,10 +126,19 @@ export const LoginPage = () => {
                 login(data.user);
                 navigate('/');
             } else {
-                setError(data.message || 'Login failed');
+                // Handle specific status codes and show detailed messages
+                if (response.status === 403) {
+                    // Account status issues
+                    setError(data.details || data.message || 'Access denied');
+                } else if (response.status === 401) {
+                    // Invalid credentials
+                    setError(data.message || 'Invalid username or password');
+                } else {
+                    setError(data.message || 'Login failed');
+                }
             }
         } catch (err) {
-            setError('Failed to connect to server');
+            setError('Failed to connect to server. Please check your connection.');
         } finally {
             setLoading(false);
         }

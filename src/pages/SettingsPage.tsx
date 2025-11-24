@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Save, Store, User, Mail, Phone, MapPin, FileText, CreditCard } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Save, Store, Mail, Phone, MapPin, FileText, CreditCard } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 
@@ -32,6 +32,17 @@ export const SettingsPage = () => {
 
     // Fetch settings from database on mount
     useEffect(() => {
+        // Load from local storage first for immediate display
+        const savedSettings = localStorage.getItem('storeSettings');
+        if (savedSettings) {
+            try {
+                const parsed = JSON.parse(savedSettings);
+                setSettings(prev => ({ ...prev, ...parsed }));
+            } catch (e) {
+                console.error('Failed to parse local settings', e);
+            }
+        }
+
         if (user?.id) {
             fetchSettings();
         }
@@ -71,6 +82,8 @@ export const SettingsPage = () => {
 
             if (response.ok) {
                 toast.success('Settings saved successfully!');
+                // Save to local storage for immediate access in other components
+                localStorage.setItem('storeSettings', JSON.stringify(settings));
                 setSaved(true);
                 setTimeout(() => setSaved(false), 3000);
             } else {

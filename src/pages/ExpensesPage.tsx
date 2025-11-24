@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Plus, Search, Trash2, Edit2, X } from 'lucide-react';
-import { useExpensesStore, Expense } from '../store/useExpensesStore';
+import { useExpensesStore } from '../store/useExpensesStore';
+import { Expense } from '../types';
+import { ConfirmationModal } from '../components/ConfirmationModal';
 
 export const ExpensesPage = () => {
     const { expenses, addExpense, deleteExpense, updateExpense } = useExpensesStore();
@@ -8,8 +10,11 @@ export const ExpensesPage = () => {
     const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
     const [search, setSearch] = useState('');
 
+    // Delete Confirmation State
+    const [deleteId, setDeleteId] = useState<string | null>(null);
+
     const filteredExpenses = expenses.filter(e =>
-        e.category.toLowerCase().includes(search.toLowerCase()) ||
+        e.category?.toLowerCase().includes(search.toLowerCase()) ||
         e.note?.toLowerCase().includes(search.toLowerCase())
     );
 
@@ -25,9 +30,14 @@ export const ExpensesPage = () => {
         setIsModalOpen(true);
     };
 
-    const handleDelete = (id: string) => {
-        if (confirm('Are you sure you want to delete this expense?')) {
-            deleteExpense(id);
+    const handleDeleteClick = (id: string) => {
+        setDeleteId(id);
+    };
+
+    const confirmDelete = () => {
+        if (deleteId) {
+            deleteExpense(deleteId);
+            setDeleteId(null);
         }
     };
 
@@ -87,7 +97,7 @@ export const ExpensesPage = () => {
                                         <td className="px-6 py-3 font-medium text-gray-900">{expense.category}</td>
                                         <td className="px-6 py-3 text-gray-600">{expense.paidTo || '-'}</td>
                                         <td className="px-6 py-3 text-gray-600 max-w-xs truncate">{expense.note || '-'}</td>
-                                        <td className="px-6 py-3 text-right font-medium text-red-600">-₹{expense.amount.toFixed(2)}</td>
+                                        <td className="px-6 py-3 text-right font-medium text-red-600">-₹{(Number(expense.amount) || 0).toFixed(2)}</td>
                                         <td className="px-6 py-3 text-right">
                                             <div className="flex justify-end gap-2">
                                                 <button
@@ -97,7 +107,7 @@ export const ExpensesPage = () => {
                                                     <Edit2 size={18} />
                                                 </button>
                                                 <button
-                                                    onClick={() => handleDelete(expense.id)}
+                                                    onClick={() => handleDeleteClick(expense.id)}
                                                     className="p-1 text-gray-400 hover:text-red-600 transition-colors"
                                                 >
                                                     <Trash2 size={18} />
@@ -127,6 +137,15 @@ export const ExpensesPage = () => {
                     }}
                 />
             )}
+
+            <ConfirmationModal
+                isOpen={!!deleteId}
+                onClose={() => setDeleteId(null)}
+                onConfirm={confirmDelete}
+                title="Delete Expense"
+                message="Are you sure you want to delete this expense? This action cannot be undone."
+                confirmText="Delete Expense"
+            />
         </div>
     );
 };

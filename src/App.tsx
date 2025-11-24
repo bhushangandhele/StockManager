@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
 import { ItemsPage } from './pages/ItemsPage';
 import { CustomersPage } from './pages/CustomersPage';
@@ -32,7 +32,7 @@ function App() {
     return (
         <AuthProvider>
             <Toaster position="top-right" />
-            <BrowserRouter>
+            <HashRouter>
                 <Routes>
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/otp-login" element={<OTPLoginPage />} />
@@ -45,13 +45,14 @@ function App() {
                     <Route path="/invoices/new" element={<ProtectedRoute><InvoiceEditor /></ProtectedRoute>} />
                     <Route path="/purchases" element={<ProtectedRoute><PurchasesPage /></ProtectedRoute>} />
                     <Route path="/purchases/new" element={<ProtectedRoute><PurchaseEditor /></ProtectedRoute>} />
+                    <Route path="/purchases/edit/:id" element={<ProtectedRoute><PurchaseEditor /></ProtectedRoute>} />
                     <Route path="/expenses" element={<ProtectedRoute><ExpensesPage /></ProtectedRoute>} />
                     <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
                     <Route path="/admin" element={<ProtectedRoute><AdminPage /></ProtectedRoute>} />
 
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
-            </BrowserRouter>
+            </HashRouter>
         </AuthProvider>
     );
 }

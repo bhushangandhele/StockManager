@@ -9,7 +9,6 @@ export const RegisterPage = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [otp, setOtp] = useState('');
-    const [generatedOtp, setGeneratedOtp] = useState('');
     const [isOtpSent, setIsOtpSent] = useState(false);
     const [isOtpVerified, setIsOtpVerified] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -127,7 +126,6 @@ export const RegisterPage = () => {
                 setIsOtpSent(true);
                 if (data.otp) {
                     // Development mode - OTP shown in response
-                    setGeneratedOtp(data.otp);
                     toast.success(`OTP sent to ${email}! Dev Mode - OTP: ${data.otp}`, { duration: 8000 });
                 } else {
                     // Production mode - OTP sent via email
@@ -160,7 +158,6 @@ export const RegisterPage = () => {
 
             if (response.ok && data.verified) {
                 setIsOtpVerified(true);
-                setGeneratedOtp(otp); // Store for local validation
                 toast.success('Email Verified Successfully! ✅');
             } else {
                 toast.error(data.error || 'Invalid OTP');
@@ -213,166 +210,120 @@ export const RegisterPage = () => {
                 <div className="bg-white/90 backdrop-blur-xl rounded-2xl shadow-2xl p-6 border border-white/50">
                     {/* Logo/Icon */}
                     <div className="flex justify-center mb-4">
-                        <div className="w-12 h-12 bg-gradient-to-br from-purple-600 to-blue-600 rounded-xl flex items-center justify-center shadow-lg">
-                            <Building className="text-white" size={24} />
+                        <div className="p-3 bg-purple-100 rounded-full">
+                            <Store className="text-purple-600" size={32} />
                         </div>
                     </div>
 
-                    {/* Title */}
-                    <h1 className="text-2xl font-bold text-center text-gray-900 mb-1">
-                        Create Store
-                    </h1>
-                    <p className="text-center text-gray-500 text-sm mb-6">
-                        Join Stock Manager today
-                    </p>
+                    <h2 className="text-2xl font-bold text-center text-gray-800 mb-1">Create Account</h2>
+                    <p className="text-center text-gray-500 text-sm mb-6">Join us to manage your business</p>
 
-                    {/* Register Form */}
                     <form onSubmit={handleSubmit} className="space-y-4">
-                        <div>
-                            <label className="block text-xs font-medium text-gray-700 mb-1">
-                                Store Name
-                            </label>
-                            <div className="relative group">
-                                <Store className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-purple-600 transition-colors" size={16} />
-                                <input
-                                    type="text"
-                                    className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200 bg-white/50 text-sm"
-                                    placeholder="Enter store name"
-                                    value={storeName}
-                                    onChange={(e) => setStoreName(e.target.value)}
-                                    required
-                                />
-                            </div>
+                        {/* Store Name */}
+                        <div className="relative">
+                            <Building className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                            <input
+                                type="text"
+                                placeholder="Store Name"
+                                value={storeName}
+                                onChange={(e) => setStoreName(e.target.value)}
+                                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                required
+                            />
                         </div>
 
-                        <div>
-                            <label className="block text-xs font-medium text-gray-700 mb-1">
-                                Email Address
-                            </label>
-                            <div className="flex gap-2">
-                                <div className="relative group flex-1">
-                                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-purple-600 transition-colors" size={16} />
-                                    <input
-                                        type="email"
-                                        className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200 bg-white/50 text-sm"
-                                        placeholder="Enter email"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        disabled={isOtpSent}
-                                        required
-                                    />
-                                </div>
-                                {!isOtpSent && !isOtpVerified && (
+                        {/* Username */}
+                        <div className="relative">
+                            <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                            <input
+                                type="text"
+                                placeholder="Username"
+                                value={username}
+                                onChange={(e) => setUsername(e.target.value)}
+                                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                required
+                            />
+                        </div>
+
+                        {/* Email & OTP Section */}
+                        <div className="space-y-2">
+                            <div className="relative">
+                                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                                <input
+                                    type="email"
+                                    placeholder="Email Address"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    className="w-full pl-10 pr-24 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                    required
+                                    disabled={isOtpVerified}
+                                />
+                                {!isOtpVerified && (
                                     <button
                                         type="button"
                                         onClick={handleSendOtp}
-                                        disabled={loading}
-                                        className="px-3 py-2 bg-purple-100 text-purple-700 rounded-lg text-xs font-medium hover:bg-purple-200 transition-colors"
+                                        disabled={loading || !email}
+                                        className="absolute right-1 top-1/2 -translate-y-1/2 px-3 py-1 bg-purple-100 text-purple-700 text-xs font-medium rounded-md hover:bg-purple-200 disabled:opacity-50"
                                     >
-                                        Verify
+                                        {loading ? 'Sending...' : 'Send OTP'}
                                     </button>
                                 )}
                                 {isOtpVerified && (
-                                    <div className="px-3 py-2 bg-green-100 text-green-700 rounded-lg flex items-center">
-                                        <CheckCircle size={16} />
-                                    </div>
+                                    <CheckCircle className="absolute right-3 top-1/2 -translate-y-1/2 text-green-500" size={18} />
                                 )}
                             </div>
-                        </div>
 
-                        {isOtpSent && !isOtpVerified && (
-                            <div className="animate-fade-in">
-                                <label className="block text-xs font-medium text-gray-700 mb-1">
-                                    Enter OTP
-                                </label>
+                            {/* OTP Input */}
+                            {isOtpSent && !isOtpVerified && (
                                 <div className="flex gap-2">
                                     <input
                                         type="text"
-                                        className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent bg-white/50 text-sm text-center tracking-widest"
-                                        placeholder="XXXXXX"
+                                        placeholder="Enter OTP"
                                         value={otp}
                                         onChange={(e) => setOtp(e.target.value)}
-                                        maxLength={6}
+                                        className="flex-1 px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
                                     />
                                     <button
                                         type="button"
                                         onClick={handleVerifyOtp}
-                                        className="px-4 py-2 bg-purple-600 text-white rounded-lg text-xs font-medium hover:bg-purple-700 transition-colors"
+                                        disabled={loading}
+                                        className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 disabled:opacity-50"
                                     >
-                                        Submit
+                                        Verify
                                     </button>
                                 </div>
-                                <p className="text-xs text-gray-500 mt-1">Check your email (or console for demo)</p>
-                            </div>
-                        )}
-
-                        <div>
-                            <label className="block text-xs font-medium text-gray-700 mb-1">
-                                Username
-                            </label>
-                            <div className="relative group">
-                                <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-purple-600 transition-colors" size={16} />
-                                <input
-                                    type="text"
-                                    className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200 bg-white/50 text-sm"
-                                    placeholder="Choose username"
-                                    value={username}
-                                    onChange={(e) => setUsername(e.target.value)}
-                                    required
-                                />
-                            </div>
+                            )}
                         </div>
 
-                        <div>
-                            <label className="block text-xs font-medium text-gray-700 mb-1">
-                                Password
-                            </label>
-                            <div className="relative group">
-                                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-purple-600 transition-colors" size={16} />
-                                <input
-                                    type="password"
-                                    className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200 bg-white/50 text-sm"
-                                    placeholder="Create password"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                />
-                            </div>
+                        {/* Password */}
+                        <div className="relative">
+                            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                            <input
+                                type="password"
+                                placeholder="Password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                required
+                            />
                         </div>
 
                         <button
                             type="submit"
                             disabled={loading || !isOtpVerified}
-                            className="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white py-2.5 rounded-lg font-medium hover:from-purple-700 hover:to-blue-700 focus:ring-4 focus:ring-purple-300 transition-all duration-200 flex items-center justify-center gap-2 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+                            className="w-full bg-purple-600 text-white py-2 rounded-lg font-medium hover:bg-purple-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                            {loading ? (
-                                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                            ) : (
-                                <>
-                                    <ArrowRight size={16} />
-                                    Create Account
-                                </>
-                            )}
+                            {loading ? 'Creating Account...' : 'Register'}
+                            {!loading && <ArrowRight size={18} />}
                         </button>
                     </form>
 
-                    {/* Divider */}
-                    <div className="relative my-4">
-                        <div className="absolute inset-0 flex items-center">
-                            <div className="w-full border-t border-gray-300"></div>
-                        </div>
-                        <div className="relative flex justify-center text-xs">
-                            <span className="px-2 bg-white text-gray-500">Already have an account?</span>
-                        </div>
+                    <div className="mt-6 text-center text-sm text-gray-500">
+                        Already have an account?{' '}
+                        <Link to="/login" className="text-purple-600 font-medium hover:underline">
+                            Login here
+                        </Link>
                     </div>
-
-                    {/* Login Link */}
-                    <Link
-                        to="/login"
-                        className="block w-full text-center py-2 border border-gray-300 rounded-lg font-medium text-gray-600 hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 text-sm"
-                    >
-                        Sign In Instead
-                    </Link>
                 </div>
             </div>
         </div>

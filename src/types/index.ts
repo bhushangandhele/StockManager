@@ -49,3 +49,18 @@ export interface Invoice {
     paymentMode?: string;
     notes?: string;
 }
+
+export interface Expense {
+    id: string;
+    date: string;
+    category: string;
+    amount: number;
+    paidTo?: string;
+    note?: string;
+}
+
+export interface Purchase extends Invoice {
+    supplierId?: string;
+    supplierName?: string;
+}
+
